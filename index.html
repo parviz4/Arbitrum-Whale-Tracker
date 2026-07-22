@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>داشبورد زنده نهنگ‌های آربیترم</title>
+    <!-- استایل‌های Tailwind CSS و فونت وزیر متن -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+    <style>
+        body { font-family: 'Vazirmatn', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-4 md:p-8">
+
+    <!-- هدر اصلی -->
+    <header class="max-w-7xl mx-auto mb-8 border-b border-slate-800 pb-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="text-2xl md:text-3xl font-bold text-cyan-400 flex items-center gap-2">
+                <span>🐋</span> ردیاب زنده نهنگ‌های Arbitrum
+            </h1>
+            <p class="text-slate-400 text-sm mt-1">اتصال مستقیم به API بلاکچین با کلید فعال شما</p>
+        </div>
+        <button onclick="analyzeWhales()" class="bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold px-5 py-2.5 rounded-xl transition-all shadow-lg shadow-cyan-500/20 active:scale-95">
+            🔄 دریافت و تحلیل زنده
+        </button>
+    </header>
+
+    <main class="max-w-7xl mx-auto space-y-6">
+
+        <!-- جدول اصلی نهنگ‌های برتر -->
+        <div class="bg-slate-800/40 border border-slate-700/50 rounded-2xl overflow-hidden backdrop-blur-md">
+            <div class="p-5 border-b border-slate-700/50 flex justify-between items-center">
+                <h2 class="font-bold text-lg text-slate-200">🏆 آدرس‌های آن‌چین پردازش‌شده در Arbitrum</h2>
+                <span id="status-tag" class="text-xs bg-cyan-950 text-cyan-400 px-3 py-1 rounded-full border border-cyan-800">آماده اتصال</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-800/80 text-slate-400 text-xs font-semibold border-b border-slate-700">
+                            <th class="p-4">آدرس ولت / تراکنش</th>
+                            <th class="p-4">حجم تراکنش‌های اخیر</th>
+                            <th class="p-4">آخرین توکن جابه‌جاشده</th>
+                            <th class="p-4">نتیجه ارزیابی هوشمند</th>
+                            <th class="p-4">مشاهده در Arbiscan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="whale-table-body" class="divide-y divide-slate-700/50 text-sm">
+                        <tr>
+                            <td colspan="5" class="p-8 text-center text-slate-400">روی دکمه «دریافت و تحلیل زنده» در بالا کلیک کنید تا اطلاعات مستقیم از بلاکچین دریافت شود.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // 🔑 کلید API اختصاصی شما که جای‌گذاری شد
+        const API_KEY = "KHMNVHD1TU5E8RQVMS65X987PUJ3HTZZSP";
+
+        // لیست آدرس‌های نمونه در شبکه آربیترم برای تحلیل و فیلتر
+        const targetAddresses = [
+            "0xb2a8433346e492ad218a5f80b27be2f085e33c69",
+            "0x912ce59144191c1204e64559fe8253a0e49e6548", // ARB Token Contract (حذف می‌شود)
+            "0xf977814e90da44bfa03b6295a0616a897441acec", // GMX Vault (حذف می‌شود)
+            "0x1111111254fb6c44bac0bed2854e76f90643097d"  // 1inch Router (حذف می‌شود)
+        ];
+
+        async function analyzeWhales() {
+            const tableBody = document.getElementById("whale-table-body");
+            const statusTag = document.getElementById("status-tag");
+
+            tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-cyan-400 animate-pulse">در حال فراخوانی دیتای واقعی از شبکه Arbitrum... لطفا چند ثانیه صبر کنید.</td></tr>`;
+            statusTag.innerText = "در حال دریافت داده...";
+
+            let resultsHTML = "";
+
+            for (const address of targetAddresses) {
+                try {
+                    // فراخوانی API ورژن ۲ با اکشن tokentx برای شبکه Arbitrum
+                    const url = `https://api.arbiscan.io/api?module=account&action=tokentx&address=${address}&page=1&offset=50&sort=desc&apikey=${API_KEY}`;
+                    
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (data.status === "1" && data.result && data.result.length > 0) {
+                        const txs = data.result;
+                        const txCount = txs.length;
+                        const lastTx = txs[0];
+                        const tokenName = lastTx.tokenSymbol || "توکن ناشناخته";
+
+                        // الگوریتم فیلتر نهنگ واقعی از صرافی/ربات
+                        let filterStatus = "";
+                        
+                        if (txCount >= 50) {
+                            filterStatus = "<span class='bg-rose-950 text-rose-400 text-xs px-2.5 py-1 rounded-full border border-rose-800'>❌ رد شد (صرافی / ربات آربیتراژ)</span>";
+                        } else if (txCount < 3) {
+                            filterStatus = "<span class='bg-amber-950 text-amber-400 text-xs px-2.5 py-1 rounded-full border border-amber-800'>⚠️ رد شد (کم‌کارکرد)</span>";
+                        } else {
+                            filterStatus = "<span class='bg-emerald-950 text-emerald-400 text-xs px-2.5 py-1 rounded-full border border-emerald-800 font-bold'>✅ نهنگ واقعی سودساز</span>";
+                        }
+
+                        resultsHTML += `
+                            <tr class="hover:bg-slate-800/50 transition-colors">
+                                <td class="p-4 font-mono text-cyan-300" dir="ltr">${address.substring(0, 8)}...${address.substring(34)}</td>
+                                <td class="p-4 text-slate-200">${txCount} تراکنش اخیر</td>
+                                <td class="p-4"><span class="bg-slate-700 font-semibold text-xs px-2.5 py-1 rounded-md text-slate-200">${tokenName}</span></td>
+                                <td class="p-4">${filterStatus}</td>
+                                <td class="p-4">
+                                    <a href="https://arbiscan.io/address/${address}" target="_blank" class="text-xs bg-slate-700 hover:bg-slate-600 text-cyan-300 px-3 py-1.5 rounded-lg transition-all inline-block">
+                                        جزئیات ولت ↗
+                                    </a>
+                                </td>
+                            </tr>
+                        `;
+                    }
+                } catch (error) {
+                    console.error("خطا در برقراری ارتباط:", error);
+                }
+            }
+
+            if (resultsHTML !== "") {
+                tableBody.innerHTML = resultsHTML;
+                statusTag.innerText = "به‌روزرسانی موفق ✅";
+            } else {
+                tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-rose-400">خطا در دریافت داده. لطفاً اتصال اینترنت خود را بررسی کرده و مجدداً امتحان کنید.</td></tr>`;
+                statusTag.innerText = "خطا در اتصال";
+            }
+        }
+    </script>
+</body>
+</html>
